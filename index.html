@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050911">
+<meta property="og:title" content="Algo bonito — Para ti">
+<meta property="og:description" content="Un pequeño espacio con detalles pensados especialmente para ti.">
+<title>Algo bonito — Para ti</title>
+<style>
+  :root{
+    --bg:#050911;
+    --card:rgba(12,20,34,0.78);
+    --card-hover:rgba(16,28,48,0.92);
+    --border:rgba(125,211,252,0.16);
+    --border-hover:rgba(56,189,248,0.50);
+    --sky:#38bdf8;
+    --celeste:#7dd3fc;
+    --ice:#bae6fd;
+    --text:rgba(244,249,255,0.95);
+    --muted:rgba(203,225,244,0.68);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  body{
+    background:
+      radial-gradient(660px 420px at 14% 10%,rgba(56,189,248,0.14),transparent 65%),
+      radial-gradient(560px 380px at 88% 88%,rgba(125,211,252,0.09),transparent 65%),
+      var(--bg);
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    padding:max(28px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom));
+  }
+  .wrap{width:100%;max-width:860px;margin:0 auto}
+  .tag{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    padding:5px 13px;
+    border-radius:999px;
+    border:1px solid rgba(125,211,252,0.28);
+    background:rgba(56,189,248,0.09);
+    color:var(--ice);
+    font-size:12px;
+    font-weight:500;
+    letter-spacing:0.3px;
+    margin-bottom:18px;
+  }
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--celeste);box-shadow:0 0 8px var(--sky)}
+  h1{
+    margin:0 0 12px;
+    font-family:Georgia,'Palatino Linotype','Book Antiqua',Palatino,serif;
+    font-weight:normal;
+    font-size:clamp(30px,5vw,46px);
+    line-height:1.15;
+    letter-spacing:-0.3px;
+  }
+  h1 span{color:var(--ice)}
+  .lead{
+    margin:0 0 32px;
+    max-width:540px;
+    color:var(--muted);
+    font-size:clamp(14.5px,2vw,16.5px);
+    line-height:1.65;
+  }
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+    gap:16px;
+  }
+  .card{
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    min-height:210px;
+    padding:24px;
+    border-radius:18px;
+    background:var(--card);
+    border:1px solid var(--border);
+    text-decoration:none;
+    color:inherit;
+    transition:transform 0.22s ease,border-color 0.22s ease,background 0.22s ease,box-shadow 0.22s ease;
+  }
+  a.card:hover,a.card:focus-visible{
+    transform:translateY(-3px);
+    border-color:var(--border-hover);
+    background:var(--card-hover);
+    box-shadow:0 12px 32px rgba(14,165,233,0.12);
+    outline:none;
+  }
+  .card-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .chap{
+    font-size:11.5px;
+    font-weight:600;
+    color:var(--celeste);
+    letter-spacing:0.5px;
+    text-transform:uppercase;
+  }
+  .card h2{
+    margin:0 0 8px;
+    font-family:Georgia,'Palatino Linotype','Book Antiqua',Palatino,serif;
+    font-weight:normal;
+    font-size:21px;
+    line-height:1.25;
+  }
+  .card p{
+    margin:0;
+    color:var(--muted);
+    font-size:14px;
+    line-height:1.58;
+  }
+  .cta{
+    margin-top:22px;
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    font-size:13.5px;
+    font-weight:500;
+    color:var(--ice);
+  }
+  .card.soon{
+    background:rgba(10,16,28,0.45);
+    border:1px dashed rgba(125,211,252,0.18);
+    opacity:0.74;
+  }
+  .card.soon .chap{color:rgba(186,230,253,0.52)}
+  .flowers-badge{display:flex;gap:5px;align-items:center}
+  .flowers-badge span{width:8px;height:8px;border-radius:50%;display:block;box-shadow:0 0 0 1px rgba(255,255,255,0.12)}
+  @media (max-width:520px){
+    body{justify-content:flex-start;padding-top:34px}
+    .card{min-height:175px;padding:19px;border-radius:16px}
+    .lead{margin-bottom:24px}
+  }
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="tag"><span class="dot"></span><span>Algo bonito · Para ti</span></div>
+    <h1>Pequeños detalles,<br><span>pensados para ti.</span></h1>
+    <p class="lead">Un rincón donde iré guardando cositas que haga especialmente para ti. Apenas es el primero, pero quiero seguir llenándolo bonito.</p>
+
+    <section class="grid" aria-label="Detalles">
+      <a class="card" href="./flores/">
+        <div>
+          <div class="card-top">
+            <span class="chap">Detalle 01</span>
+            <div class="flowers-badge" aria-hidden="true" title="Rosas, gerberas, margaritas y lilys">
+              <span style="background:#b91c3a"></span>
+              <span style="background:#ef3328"></span>
+              <span style="background:#f8f8f5"></span>
+              <span style="background:#eb467d"></span>
+            </div>
+          </div>
+          <h2>Tus cuatro favoritas</h2>
+          <p>Un ramo en 360° de rosas rojas, gerberas rojas, margaritas y lilys, con una pequeña confesión.</p>
+        </div>
+        <span class="cta">Abrir ramo →</span>
+      </a>
+
+      <!-- Copia un bloque <a class="card" href="./carpeta/"> arriba para agregar el siguiente detalle -->
+      <div class="card soon" aria-disabled="true">
+        <div>
+          <div class="card-top">
+            <span class="chap">Detalle 02 · Próximamente</span>
+          </div>
+          <h2>Más cosas en camino…</h2>
+          <p>Espacio reservado para el próximo detalle que haga para ti.</p>
+        </div>
+        <span class="cta" style="color:rgba(186,230,253,0.45)">Muy pronto</span>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
