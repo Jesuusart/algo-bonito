@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050911">
+<meta property="og:title" content="Cupones — Para ti, bonita">
+<meta property="og:description" content="Tu cuponera 3D interactiva. Busca, gira y arranca el cupón que quieras.">
+<title>Cupones — Para ti, bonita</title>
+<style>
+  :root{
+    --bg:#050911;
+    --panel:#0b1526;
+    --border:rgba(125,211,252,0.22);
+    --sky:#38bdf8;
+    --celeste:#7dd3fc;
+    --ice:#bae6fd;
+    --mist:#e0f2fe;
+    --text:#f4f9ff;
+    --muted:rgba(203,225,244,0.72);
+    --dim:rgba(186,230,253,0.46);
+    --bw:min(380px,86vw);
+    --bh:222px;
+    --bd:18px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  body{
+    background:
+      radial-gradient(720px 440px at 16% 0%,rgba(56,189,248,0.16),transparent 65%),
+      radial-gradient(560px 400px at 88% 92%,rgba(14,165,233,0.11),transparent 65%),
+      var(--bg);
+    padding:max(14px,env(safe-area-inset-top)) 14px max(28px,env(safe-area-inset-bottom));
+  }
+  canvas#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:80}
+  .app{width:100%;max-width:920px;margin:0 auto;display:flex;flex-direction:column;align-items:center}
+
+  /* Top Bar */
+  .topbar{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .back{
+    display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;
+    background:rgba(12,21,36,0.86);border:1px solid var(--border);
+    color:var(--ice);text-decoration:none;font-size:13px;
+    transition:transform 0.15s ease,border-color 0.2s ease;
+  }
+  .back:active{transform:scale(0.95)}
+  .top-right{display:flex;align-items:center;gap:8px}
+  .pill{
+    padding:6px 12px;border-radius:999px;background:rgba(56,189,248,0.10);
+    border:1px solid rgba(125,211,252,0.24);color:var(--ice);font-size:12px;font-weight:500;
+  }
+  .reset-cam{
+    border:1px solid var(--border);background:rgba(12,21,36,0.86);color:var(--celeste);
+    padding:6px 11px;border-radius:999px;font-size:12px;cursor:pointer;font-family:inherit;
+  }
+  .reset-cam:active{transform:scale(0.95)}
+
+  .title-row{text-align:center;margin-bottom:4px}
+  h1{
+    margin:0;font-family:Georgia,'Palatino Linotype','Book Antiqua',Palatino,serif;
+    font-weight:normal;font-size:clamp(26px,4.6vw,36px);line-height:1.15;color:#f5faff;
+  }
+  .hint-3d{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+
+  /* 3D Scene Stage */
+  .scene{
+    position:relative;width:100%;height:calc(var(--bh) + 74px);
+    display:flex;align-items:center;justify-content:center;
+    perspective:1100px;touch-action:none;cursor:grab;user-select:none;
+    margin:4px 0 6px;
+  }
+  .scene:active{cursor:grabbing}
+
+  /* Floor soft glow shadow under 3D booklet (no blur filter for fast mobile GPU) */
+  .shadow-glow{
+    position:absolute;width:calc(var(--bw) * 0.92);height:36px;bottom:6px;
+    background:radial-gradient(ellipse at center,rgba(56,189,248,0.20),rgba(56,189,248,0.06) 45%,transparent 72%);
+    pointer-events:none;
+  }
+
+  /* 3D Booklet Box */
+  .booklet{
+    position:relative;width:var(--bw);height:var(--bh);
+    transform-style:preserve-3d;
+    will-change:transform;
+  }
+  .face{
+    position:absolute;backface-visibility:hidden;
+  }
+
+  /* Solid 3D Booklet Edges */
+  .edge-left{
+    left:calc(var(--bd) / -2);top:0;width:var(--bd);height:100%;
+    transform:rotateY(-90deg);
+    background:linear-gradient(180deg,#7dd3fc,#0284c7 45%,#0369a1);
+    border-top:1px solid rgba(224,242,254,0.4);
+    border-bottom:1px solid rgba(2,132,199,0.6);
+  }
+  .edge-right{
+    right:calc(var(--bd) / -2);top:0;width:var(--bd);height:100%;
+    transform:rotateY(90deg);
+    background:repeating-linear-gradient(90deg,#bae6fd 0 2px,#0f2a4a 2px 4px);
+  }
+  .edge-top{
+    left:0;top:calc(var(--bd) / -2);width:100%;height:var(--bd);
+    transform:rotateX(90deg);
+    background:repeating-linear-gradient(180deg,#bae6fd 0 2px,#0e2442 2px 4px);
+  }
+  .edge-bottom{
+    left:0;bottom:calc(var(--bd) / -2);width:100%;height:var(--bd);
+    transform:rotateX(-90deg);
+    background:repeating-linear-gradient(180deg,#7dd3fc 0 2px,#091a32 2px 4px);
+  }
+
+  /* Back Cover (visible when rotated 180° in 3D!) */
+  .back-cover{
+    inset:0;border-radius:16px;
+    transform:rotateY(180deg) translateZ(calc(var(--bd) / 2));
+    background:linear-gradient(145deg,#0d2b4d,#081930);
+    border:1.5px solid rgba(125,211,252,0.38);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+    padding:20px;text-align:center;
+  }
+  .back-cover::after{
+    content:"";position:absolute;inset:10px;border:1px solid rgba(186,230,253,0.24);border-radius:10px;pointer-events:none;
+  }
+  .back-cover strong{
+    font-family:Georgia,serif;font-weight:normal;font-size:21px;color:var(--ice);
+  }
+  .back-cover span{font-size:12.5px;color:var(--muted)}
+
+  /* Base bed under active page */
+  .front-bed{
+    inset:0;border-radius:16px;
+    transform:translateZ(calc(var(--bd) / 2));
+    background:linear-gradient(145deg,#0b1e38,#071326);
+    border:1px solid rgba(125,211,252,0.24);
+  }
+
+  /* Active 3D Page sitting on front */
+  .active-page{
+    position:absolute;inset:0;
+    transform:translateZ(calc(var(--bd) / 2 + 2px));
+    transform-style:preserve-3d;
+    backface-visibility:hidden;
+  }
+
+  /* Flipping animation overlay when changing pages in 3D */
+  .active-page.flip-next{animation:flipNext 0.42s cubic-bezier(0.22,1,0.36,1)}
+  .active-page.flip-prev{animation:flipPrev 0.42s cubic-bezier(0.22,1,0.36,1)}
+  @keyframes flipNext{
+    0%{transform:translateZ(calc(var(--bd) / 2 + 28px)) rotateY(-18deg) scale(0.97);opacity:0.4}
+    100%{transform:translateZ(calc(var(--bd) / 2 + 2px)) rotateY(0deg) scale(1);opacity:1}
+  }
+  @keyframes flipPrev{
+    0%{transform:translateZ(calc(var(--bd) / 2 + 28px)) rotateY(18deg) scale(0.97);opacity:0.4}
+    100%{transform:translateZ(calc(var(--bd) / 2 + 2px)) rotateY(0deg) scale(1);opacity:1}
+  }
+
+  /* Cover Page (index -1) */
+  .cover-sheet{
+    width:100%;height:100%;border-radius:16px;
+    background:linear-gradient(140deg,#0f355c,#09213d 55%,#0c2b4e);
+    border:1.5px solid rgba(125,211,252,0.48);
+    display:flex;align-items:stretch;overflow:hidden;
+    box-shadow:inset 0 0 36px rgba(56,189,248,0.12);
+  }
+  .cover-spine{
+    width:20px;flex-shrink:0;
+    background:linear-gradient(180deg,#7dd3fc,#0284c7,#38bdf8);
+    border-right:1px solid rgba(255,255,255,0.22);
+    display:flex;flex-direction:column;justify-content:space-evenly;align-items:center;
+  }
+  .ring{width:10px;height:6px;border-radius:3px;background:rgba(5,9,17,0.45);border:1px solid rgba(224,242,254,0.55)}
+  .cover-face{
+    flex:1;padding:16px 18px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;position:relative;
+  }
+  .cover-face::before{
+    content:"";position:absolute;inset:10px;border:1px solid rgba(186,230,253,0.34);border-radius:10px;pointer-events:none;
+  }
+  .cover-kicker{font-size:10px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:var(--celeste);margin-bottom:6px}
+  .cover-title{
+    margin:0 0 6px;font-family:Georgia,serif;font-weight:normal;font-size:clamp(26px,5vw,32px);color:#fff;
+  }
+  .cover-sub{margin:0 0 14px;font-size:12.8px;color:var(--muted);max-width:240px;line-height:1.45}
+  .cover-btn{
+    position:relative;z-index:2;border:none;border-radius:999px;padding:9px 18px;
+    background:linear-gradient(135deg,#38bdf8,#bae6fd);color:#041524;
+    font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;
+    box-shadow:0 6px 18px rgba(56,189,248,0.28);
+  }
+  .cover-btn:active{transform:scale(0.95)}
+
+  /* Real 3D Ticket Page: Left Bound Stub + Perforation + Right Detachable Body */
+  .ticket-3d{
+    position:relative;width:100%;height:100%;display:flex;align-items:stretch;
+    transform-style:preserve-3d;
+  }
+  .stub-left{
+    position:relative;width:74px;flex-shrink:0;
+    border-radius:16px 0 0 16px;
+    background:linear-gradient(155deg,#0d2e52,#081d36);
+    border:1.5px solid rgba(125,211,252,0.42);border-right:none;
+    display:flex;align-items:center;padding-left:6px;overflow:hidden;
+  }
+  .stub-spine{
+    position:absolute;left:0;top:0;bottom:0;width:8px;
+    background:linear-gradient(180deg,#7dd3fc,#0284c7,#38bdf8);
+  }
+  .stub-info{
+    flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+    padding-left:4px;
+  }
+  .stub-word{
+    writing-mode:vertical-rl;transform:rotate(180deg);
+    font-size:10px;font-weight:700;letter-spacing:1.8px;color:var(--ice);
+  }
+  .stub-num{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--celeste)}
+
+  .seam{
+    position:relative;width:12px;flex-shrink:0;
+    background:linear-gradient(180deg,#0f3157,#091f3b);
+    border-top:1.5px solid rgba(125,211,252,0.42);
+    border-bottom:1.5px solid rgba(125,211,252,0.42);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .seam::before,.seam::after{
+    content:"";position:absolute;left:50%;transform:translateX(-50%);
+    width:14px;height:14px;border-radius:50%;background:var(--bg);
+    border:1px solid rgba(125,211,252,0.34);z-index:2;
+  }
+  .seam::before{top:-8px}
+  .seam::after{bottom:-8px}
+  .perf-line{width:0;height:calc(100% - 14px);border-left:2px dashed rgba(186,230,253,0.55)}
+
+  .body-right{
+    position:relative;flex:1;min-width:0;
+    border-radius:0 16px 16px 0;
+    background:linear-gradient(145deg,#133761,#0b2342);
+    border:1.5px solid rgba(125,211,252,0.42);border-left:none;
+    padding:12px;display:flex;flex-direction:column;
+    transform-origin:left center;
+  }
+  .body-frame{
+    flex:1;border:1px solid rgba(186,230,253,0.34);border-radius:10px;
+    padding:12px 14px;display:flex;flex-direction:column;justify-content:center;
+    position:relative;
+    background:radial-gradient(circle at 86% 18%,rgba(125,211,252,0.12),transparent 58%);
+  }
+  .body-frame::after{
+    content:"🩵";position:absolute;right:10px;bottom:8px;font-size:24px;opacity:0.10;pointer-events:none;
+  }
+  .t-vale{font-size:10px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--celeste);margin-bottom:5px}
+  .t-title{
+    margin:0 0 6px;font-family:Georgia,serif;font-weight:normal;
+    font-size:clamp(18px,3.6vw,21px);line-height:1.22;color:#fff;
+  }
+  .t-desc{margin:0;color:var(--muted);font-size:clamp(12.5px,2.8vw,13.5px);line-height:1.45}
+
+  /* Tear spark along perforation */
+  .rip-beam{
+    position:absolute;top:0;left:76px;width:6px;height:30px;border-radius:999px;
+    background:linear-gradient(180deg,transparent,#fff,#7dd3fc,transparent);
+    box-shadow:0 0 16px #7dd3fc;opacity:0;pointer-events:none;z-index:6;
+  }
+
+  /* 3D Tear-Off Animation */
+  .ticket-3d.tearing .rip-beam{animation:ripDown 0.34s ease-out forwards}
+  .ticket-3d.tearing .seam{animation:seamFade 0.22s ease 0.22s forwards}
+  .ticket-3d.tearing .stub-left{animation:stubRecoil 0.52s cubic-bezier(0.22,1,0.36,1) 0.24s forwards}
+  .ticket-3d.tearing .body-right{animation:tearOff3D 0.92s cubic-bezier(0.22,0.85,0.3,1) 0.24s forwards}
+
+  @keyframes ripDown{
+    0%{opacity:0;transform:translateY(-8px)}
+    25%{opacity:1}
+    100%{opacity:0;transform:translateY(calc(var(--bh) - 18px))}
+  }
+  @keyframes seamFade{to{opacity:0}}
+  @keyframes stubRecoil{
+    0%{transform:translateX(0)}
+    38%{transform:translateX(-6px) rotateZ(-2deg)}
+    100%{transform:translateX(0)}
+  }
+  @keyframes tearOff3D{
+    0%{transform:translate3d(0,0,0) rotateZ(0deg) rotateX(0deg) rotateY(0deg);opacity:1}
+    28%{transform:translate3d(16px,10px,28px) rotateZ(5deg) rotateX(-8deg) rotateY(10deg);opacity:1}
+    100%{transform:translate3d(68px,120px,105px) rotateZ(18deg) rotateX(-28deg) rotateY(24deg) scale(0.9);opacity:0}
+  }
+
+  /* Already-Torn Page inside the 3D Booklet */
+  .ticket-3d.is-torn .seam{display:none}
+  .ticket-3d.is-torn .stub-left{
+    border-radius:16px 3px 3px 16px;
+    border-right:1.5px solid rgba(125,211,252,0.36);
+    padding-right:10px;width:86px;
+    clip-path:polygon(
+      0 0, 100% 0,
+      90% 8%, 100% 16%, 88% 25%, 100% 34%, 90% 42%, 100% 50%,
+      88% 58%, 100% 67%, 90% 75%, 100% 84%, 89% 92%, 100% 100%,
+      0 100%
+    );
+  }
+  .torn-ghost{
+    flex:1;margin-left:8px;border-radius:12px;
+    border:1px dashed rgba(125,211,252,0.22);
+    background:rgba(7,14,26,0.68);
+    padding:14px;display:flex;flex-direction:column;justify-content:center;
+    position:relative;
+  }
+  .torn-stamp{
+    display:inline-block;align-self:flex-start;margin-bottom:8px;
+    padding:3px 9px;border-radius:6px;
+    border:1.5px solid rgba(125,211,252,0.68);background:rgba(14,165,233,0.16);
+    color:var(--ice);font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;
+  }
+  .torn-ghost .t-title{font-size:17px;color:rgba(224,242,254,0.78)}
+  .torn-ghost .t-desc{font-size:12px;color:var(--dim)}
+
+  /* Navigation & Tear Controls */
+  .nav-bar{
+    width:100%;max-width:440px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+    margin:6px 0 12px;
+  }
+  .nav-btn{
+    border:1px solid var(--border);background:rgba(12,21,36,0.88);color:var(--ice);
+    padding:9px 15px;border-radius:12px;font-family:inherit;font-size:13.5px;font-weight:600;
+    cursor:pointer;transition:transform 0.14s ease,border-color 0.2s ease;
+  }
+  .nav-btn:disabled{opacity:0.35;cursor:default}
+  .nav-btn:not(:disabled):active{transform:scale(0.95)}
+  .nav-pos{font-size:13px;color:var(--ice);font-weight:600;text-align:center}
+  .nav-pos small{display:block;font-size:11px;color:var(--muted);font-weight:400}
+
+  .action-box{width:100%;max-width:440px;margin-bottom:18px}
+  .tear-slider{
+    position:relative;height:50px;border-radius:999px;
+    background:rgba(56,189,248,0.10);border:1px solid rgba(125,211,252,0.32);
+    overflow:hidden;user-select:none;touch-action:none;margin-bottom:9px;
+  }
+  .tear-fill{
+    position:absolute;inset:0 auto 0 0;width:50px;border-radius:999px;
+    background:linear-gradient(90deg,rgba(14,165,233,0.28),rgba(125,211,252,0.44));
+    pointer-events:none;
+  }
+  .tear-label{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    padding-left:34px;font-size:13px;font-weight:500;color:var(--ice);pointer-events:none;
+  }
+  .tear-knob{
+    position:absolute;left:4px;top:4px;width:40px;height:40px;border-radius:50%;
+    background:linear-gradient(135deg,#38bdf8,#bae6fd);color:#041524;
+    display:grid;place-items:center;font-size:16px;font-weight:700;cursor:grab;
+    box-shadow:0 4px 14px rgba(56,189,248,0.35);
+  }
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{
+    flex:1;min-width:160px;border:none;border-radius:13px;padding:12px 14px;
+    font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    text-decoration:none;transition:transform 0.14s ease;
+  }
+  .btn:active{transform:scale(0.97)}
+  .btn-primary{background:linear-gradient(135deg,#38bdf8,#7dd3fc);color:#041524;box-shadow:0 8px 22px rgba(56,189,248,0.25)}
+  .btn-wa{background:linear-gradient(135deg,#0ea5e9,#7dd3fc);color:#031322;box-shadow:0 8px 22px rgba(14,165,233,0.26)}
+  .btn-ghost{background:rgba(125,211,252,0.09);border:1px solid rgba(125,211,252,0.22);color:var(--ice);font-weight:500}
+  .undo-link{
+    margin-top:8px;background:none;border:none;color:var(--dim);font-size:12px;
+    cursor:pointer;text-decoration:underline;width:100%;font-family:inherit;padding:4px;
+  }
+
+  /* Search & Quick Jump inside the 3D Booklet */
+  .finder{
+    width:100%;max-width:680px;
+    background:rgba(11,21,38,0.84);border:1px solid rgba(125,211,252,0.18);
+    border-radius:18px;padding:14px;
+  }
+  .finder-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .search{
+    flex:1;min-width:190px;padding:9px 13px;border-radius:11px;
+    background:rgba(5,9,17,0.75);border:1px solid rgba(125,211,252,0.22);
+    color:var(--text);font-family:inherit;font-size:13.5px;outline:none;
+  }
+  .search::placeholder{color:var(--dim)}
+  .search:focus{border-color:var(--sky)}
+  .f-tabs{display:flex;gap:6px}
+  .f-tab{
+    border:1px solid rgba(125,211,252,0.18);background:rgba(5,9,17,0.55);
+    color:var(--muted);padding:7px 11px;border-radius:10px;font-size:12px;cursor:pointer;font-family:inherit;
+  }
+  .f-tab.active{background:rgba(56,189,248,0.2);border-color:var(--celeste);color:#fff}
+
+  .chips{display:flex;gap:7px;flex-wrap:wrap}
+  .chip{
+    border:1px solid rgba(125,211,252,0.20);background:rgba(12,24,44,0.8);
+    color:var(--ice);padding:6px 10px;border-radius:10px;font-size:12px;
+    cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:5px;
+    transition:transform 0.12s ease,border-color 0.18s ease,background 0.18s ease;
+  }
+  .chip:active{transform:scale(0.95)}
+  .chip.active{background:linear-gradient(135deg,#38bdf8,#7dd3fc);color:#041524;border-color:transparent;font-weight:700}
+  .chip.torn{opacity:0.52;text-decoration:line-through}
+  .no-res{font-size:13px;color:var(--muted);padding:6px 2px}
+
+  @media (max-width:520px){
+    :root{--bw:min(338px,92vw);--bh:222px;--bd:16px}
+    .scene{height:calc(var(--bh) + 56px)}
+    .stub-left{width:52px}
+    .ticket-3d.is-torn .stub-left{width:64px}
+    .rip-beam{left:54px}
+    .body-right{padding:8px}
+    .body-frame{padding:9px 11px}
+    .t-title{font-size:clamp(16px,4.4vw,19px)}
+    .t-desc{font-size:clamp(11.8px,3.2vw,13px);line-height:1.4}
+  }
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<main class="app">
+  <div class="topbar">
+    <a class="back" href="../">← Inicio</a>
+    <div class="top-right">
+      <div class="pill" id="counterPill">23 disponibles</div>
+      <button class="reset-cam" id="resetCam" type="button">Centrar 3D</button>
+    </div>
+  </div>
+
+  <div class="title-row">
+    <h1>Cupones</h1>
+    <p class="hint-3d">Arrastra la cuponera para moverla en 3D · Busca o pasa páginas abajo</p>
+  </div>
+
+  <section class="scene" id="scene" aria-label="Cuponera 3D interactiva">
+    <div class="shadow-glow"></div>
+    <div class="booklet" id="booklet">
+      <div class="face edge-left"></div>
+      <div class="face edge-right"></div>
+      <div class="face edge-top"></div>
+      <div class="face edge-bottom"></div>
+      <div class="face back-cover">
+        <strong>Algo bonito</strong>
+        <span>Hecho especialmente para ti 🩵</span>
+      </div>
+      <div class="face front-bed"></div>
+      <div class="active-page" id="activePage"></div>
+    </div>
+  </section>
+
+  <div class="nav-bar">
+    <button class="nav-btn" id="prevBtn" type="button">‹ Anterior</button>
+    <div class="nav-pos" id="navPos">Portada<small>Toca abrir o pasa página</small></div>
+    <button class="nav-btn" id="nextBtn" type="button">Siguiente ›</button>
+  </div>
+
+  <div class="action-box" id="actionBox"></div>
+
+  <section class="finder" aria-label="Buscar cupones">
+    <div class="finder-top">
+      <input class="search" id="searchInput" type="search" placeholder="Buscar cupón (ej. masaje, café, besos, prácticas)..." autocomplete="off">
+      <div class="f-tabs">
+        <button class="f-tab active" data-f="all" type="button">Todos</button>
+        <button class="f-tab" data-f="avail" type="button">Libres</button>
+        <button class="f-tab" data-f="used" type="button">Usados</button>
+      </div>
+    </div>
+    <div class="chips" id="chips"></div>
+  </section>
+</main>
+
+<script>
+const WA_NUMBER = '527761636540';
+
+const COUPONS = [
+  { id: 'c01', title: 'Rescate saliendo de prácticas', desc: 'Nos vemos justo cuando salgas de tu estadía para cambiar el chip y olvidarte un rato de los pacientes.' },
+  { id: 'c02', title: 'Masaje en donde tú quieras', desc: 'Hoy no te toca atender a nadie: hoy te toca que te consientan a ti.' },
+  { id: 'c03', title: 'Rescate anti-estrés de fisionena', desc: 'Te saco a despejarte un rato cuando sientas la cabeza llena de prácticas y pendientes.' },
+  { id: 'c04', title: 'Snack o lunch de apoyo', desc: 'Te llevo tu snack favorito o algo rico preparado por mí para que aguantes bonito el turno.' },
+  { id: 'c05', title: 'Día sin tomar decisiones', desc: 'Sales cansada y yo planeo todo: a dónde ir, qué comer y qué hacer.' },
+  { id: 'c06', title: 'Un café o bebida favorita', desc: 'Tú eliges el lugar, la hora y lo que se te antoje tomar; yo invito.' },
+  { id: 'c07', title: 'Un antojo dulce o salado', desc: 'Válido para quitarte cualquier antojo que traigas en la tarde.' },
+  { id: 'c08', title: 'Tarde de películas o series', desc: 'A tu elección total: tú decides qué vemos y yo llevo algo rico.' },
+  { id: 'c09', title: 'Caminar tranquilos y sin prisa', desc: 'Solo caminar, platicar a gusto y disfrutar el rato juntos sin ver el reloj.' },
+  { id: 'c10', title: 'Ver el cielo / atardecer', desc: 'Un plan sencillo y bonito: sentarnos a ver el cielo o el atardecer juntos.' },
+  { id: 'c11', title: 'Tacos, elotes o antojo callejero', desc: 'Sin poses ni lugares caros: solo comer delicioso y reírnos un buen rato.' },
+  { id: 'c12', title: 'Un abrazo largo sin tiempo límite', desc: 'Canjeable en cuanto nos veamos; efecto doble si tuviste un día pesado.' },
+  { id: 'c13', title: 'Unos besos sin prisa', desc: 'Válido en cuanto estemos juntos, sin límite de repeticiones.' },
+  { id: 'c14', title: 'Una carta escrita a mano', desc: 'En papel de verdad, con mi letra pero hecha con todo el cariño para ti.' },
+  { id: 'c15', title: 'Un detalle improvisado', desc: 'Algo que se me ocurra en el momento solo para sacarte una sonrisa.' },
+  { id: 'c16', title: 'Un detalle sorpresa hecho para ti', desc: 'Algo sencillo, pensado y hecho especialmente para ti.' },
+  { id: 'c17', title: 'Comodín: hoy necesito mimos extra', desc: 'Lo activas cualquier día pesado y voy en modo 100% consentidor y paciente.' },
+  { id: 'c18', title: 'Comodín: tú mandas hoy', desc: 'Un deseo sencillo que se cumple sí o sí, sin peros.' },
+  { id: 'c19', title: 'Desayuno bonito (o a domicilio)', desc: 'Hot cakes, fruta, café o lo que más se te antoje para empezar el día bien.' },
+  { id: 'c20', title: 'Noche de mascarillas y spa casero', desc: 'Mascarillas, música tranquila, algo rico de tomar y cero estrés.' },
+  { id: 'c21', title: 'Maratón en pijama / tarde de cobija', desc: 'Comida rica, cobija y no movernos en horas.' },
+  { id: 'c22', title: 'Postre hecho o elegido para ti', desc: 'Crepa, waffle, pay o un dulce especial solo porque sí.' },
+  { id: 'c23', title: 'Tarde de pintar, armar algo o juegos', desc: 'Algo sencillo para reírnos un rato y desconectarnos del cel.' },
+];
+
+const STORAGE_KEY = 'algo_bonito_cupones_v2';
+try {
+  localStorage.removeItem('algo_bonito_cupones_v1');
+  if (typeof location !== 'undefined' && location.search && location.search.includes('reset=1')) {
+    localStorage.removeItem(STORAGE_KEY);
+    if (typeof history !== 'undefined' && history.replaceState) {
+      history.replaceState(null, '', location.pathname);
+    }
+  }
+} catch (_) {}
+let redeemed = {};
+try {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) redeemed = JSON.parse(saved) || {};
+} catch (_) { redeemed = {}; }
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(redeemed)); } catch (_) {}
+}
+
+// pageIdx: -1 = Cover, 0..22 = Coupons #01..#23
+let pageIdx = -1;
+let isTearing = false;
+let filterMode = 'all';
+let searchQuery = '';
+
+const el = id => document.getElementById(id);
+const booklet = el('booklet');
+const activePage = el('activePage');
+const scene = el('scene');
+
+function formatDate(ts) {
+  try {
+    return new Intl.DateTimeFormat('es-MX', {
+      day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+    }).format(new Date(ts));
+  } catch (_) { return 'Hoy'; }
+}
+
+function waText(c) {
+  const num = String(COUPONS.indexOf(c) + 1).padStart(2, '0');
+  return `Oye guapisimo, acabo de usar mi cupón #${num}: "${c.title}" :)`;
+}
+
+function waUrl(c) {
+  return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(waText(c))}`;
+}
+
+function updateCounter() {
+  const used = COUPONS.filter(c => !!redeemed[c.id]).length;
+  const avail = COUPONS.length - used;
+  el('counterPill').textContent = `${avail} ${avail === 1 ? 'disponible' : 'disponibles'}`;
+}
+
+function goPage(nextIdx, dir = 1) {
+  if (isTearing) return;
+  const clamped = Math.max(-1, Math.min(COUPONS.length - 1, nextIdx));
+  if (clamped === pageIdx) return;
+  pageIdx = clamped;
+  renderBooklet(dir);
+  renderFinder();
+}
+
+function renderBooklet(dir = 0) {
+  updateCounter();
+  activePage.textContent = '';
+  activePage.classList.remove('flip-next', 'flip-prev');
+  if (dir !== 0) {
+    void activePage.offsetWidth;
+    activePage.classList.add(dir > 0 ? 'flip-next' : 'flip-prev');
+  }
+
+  const prevBtn = el('prevBtn');
+  const nextBtn = el('nextBtn');
+  const navPos = el('navPos');
+  const actionBox = el('actionBox');
+  actionBox.textContent = '';
+
+  prevBtn.disabled = pageIdx <= -1;
+  nextBtn.disabled = pageIdx >= COUPONS.length - 1;
+
+  if (pageIdx === -1) {
+    navPos.innerHTML = 'Portada<small>Toca abrir o pasa página</small>';
+
+    const cover = document.createElement('div');
+    cover.className = 'cover-sheet';
+
+    const spine = document.createElement('div');
+    spine.className = 'cover-spine';
+    for (let i = 0; i < 4; i++) {
+      const r = document.createElement('div');
+      r.className = 'ring';
+      spine.appendChild(r);
+    }
+
+    const face = document.createElement('div');
+    face.className = 'cover-face';
+    const kicker = document.createElement('div');
+    kicker.className = 'cover-kicker';
+    kicker.textContent = 'Para ti, bonita';
+    const title = document.createElement('h2');
+    title.className = 'cover-title';
+    title.textContent = 'Cupones';
+    const sub = document.createElement('p');
+    sub.className = 'cover-sub';
+    sub.textContent = '23 momentos bonitos listos para arrancar cuando tú quieras.';
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'cover-btn';
+    openBtn.textContent = 'Abrir cuponera →';
+    openBtn.addEventListener('click', e => { e.stopPropagation(); goPage(0, 1); });
+
+    face.append(kicker, title, sub, openBtn);
+    cover.append(spine, face);
+    activePage.appendChild(cover);
+    return;
+  }
+
+  const c = COUPONS[pageIdx];
+  const num = String(pageIdx + 1).padStart(2, '0');
+  const isUsed = !!redeemed[c.id];
+  navPos.innerHTML = `Cupón #${num} de ${COUPONS.length}<small>${isUsed ? 'Ya arrancado' : 'Disponible para usar'}</small>`;
+
+  const ticket = document.createElement('div');
+  ticket.className = `ticket-3d${isUsed ? ' is-torn' : ''}`;
+  ticket.id = 'ticket3d';
+
+  const stub = document.createElement('div');
+  stub.className = 'stub-left';
+  const spine = document.createElement('div');
+  spine.className = 'stub-spine';
+  const sinfo = document.createElement('div');
+  sinfo.className = 'stub-info';
+  const sword = document.createElement('span');
+  sword.className = 'stub-word';
+  sword.textContent = 'CUPÓN';
+  const snum = document.createElement('span');
+  snum.className = 'stub-num';
+  snum.textContent = `N° ${num}`;
+  sinfo.append(sword, snum);
+  stub.append(spine, sinfo);
+
+  if (isUsed) {
+    const ghost = document.createElement('div');
+    ghost.className = 'torn-ghost';
+    const stamp = document.createElement('div');
+    stamp.className = 'torn-stamp';
+    stamp.textContent = 'Canjeado';
+    const gt = document.createElement('h2');
+    gt.className = 't-title';
+    gt.textContent = c.title;
+    const gd = document.createElement('p');
+    gd.className = 't-desc';
+    gd.textContent = `Arrancado el ${formatDate(redeemed[c.id])}`;
+    ghost.append(stamp, gt, gd);
+    ticket.append(stub, ghost);
+    activePage.appendChild(ticket);
+
+    const row = document.createElement('div');
+    row.className = 'btn-row';
+    const waBtn = document.createElement('a');
+    waBtn.className = 'btn btn-wa';
+    waBtn.href = waUrl(c);
+    waBtn.target = '_blank';
+    waBtn.rel = 'noopener';
+    waBtn.textContent = 'Avisarme por WhatsApp 🩵';
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'btn btn-ghost';
+    copyBtn.textContent = 'Copiar mensaje';
+    copyBtn.addEventListener('click', () => {
+      const txt = waText(c);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => {
+          copyBtn.textContent = '✓ ¡Copiado!';
+          setTimeout(() => { copyBtn.textContent = 'Copiar mensaje'; }, 1800);
+        }).catch(() => {});
+      }
+    });
+    row.append(waBtn, copyBtn);
+
+    const undo = document.createElement('button');
+    undo.type = 'button';
+    undo.className = 'undo-link';
+    undo.textContent = '¿Lo arrancaste por error? Volver a pegar este cupón';
+    undo.addEventListener('click', () => {
+      delete redeemed[c.id];
+      saveState();
+      renderBooklet(0);
+      renderFinder();
+    });
+    actionBox.append(row, undo);
+  } else {
+    const seam = document.createElement('div');
+    seam.className = 'seam';
+    const perf = document.createElement('div');
+    perf.className = 'perf-line';
+    seam.appendChild(perf);
+
+    const body = document.createElement('div');
+    body.className = 'body-right';
+    const frame = document.createElement('div');
+    frame.className = 'body-frame';
+    const vale = document.createElement('div');
+    vale.className = 't-vale';
+    vale.textContent = 'Vale por';
+    const tTitle = document.createElement('h2');
+    tTitle.className = 't-title';
+    tTitle.textContent = c.title;
+    const tDesc = document.createElement('p');
+    tDesc.className = 't-desc';
+    tDesc.textContent = c.desc;
+    frame.append(vale, tTitle, tDesc);
+    body.appendChild(frame);
+
+    const beam = document.createElement('div');
+    beam.className = 'rip-beam';
+
+    ticket.append(stub, seam, body, beam);
+    activePage.appendChild(ticket);
+
+    // Slide-to-tear or tap-to-tear controls
+    const slider = document.createElement('div');
+    slider.className = 'tear-slider';
+    const fill = document.createElement('div');
+    fill.className = 'tear-fill';
+    const lbl = document.createElement('div');
+    lbl.className = 'tear-label';
+    lbl.textContent = 'Desliza para arrancar este cupón';
+    const knob = document.createElement('div');
+    knob.className = 'tear-knob';
+    knob.textContent = '✂';
+    slider.append(fill, lbl, knob);
+
+    let dragging = false, startX = 0, curX = 0;
+    const maxSlide = () => Math.max(120, slider.clientWidth - 48);
+
+    knob.addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      dragging = true;
+      startX = e.clientX - curX;
+      knob.setPointerCapture(e.pointerId);
+    });
+    knob.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const lim = maxSlide();
+      curX = Math.max(0, Math.min(lim, e.clientX - startX));
+      knob.style.transform = `translateX(${curX}px)`;
+      fill.style.width = `${50 + curX}px`;
+      if (curX >= lim * 0.88) {
+        dragging = false;
+        triggerTear3D(c, ticket);
+      }
+    });
+    const resetSlide = () => {
+      if (!dragging) return;
+      dragging = false;
+      curX = 0;
+      knob.style.transform = 'translateX(0px)';
+      fill.style.width = '50px';
+    };
+    knob.addEventListener('pointerup', resetSlide);
+    knob.addEventListener('pointercancel', resetSlide);
+
+    const tapBtn = document.createElement('button');
+    tapBtn.type = 'button';
+    tapBtn.className = 'btn btn-primary';
+    tapBtn.textContent = 'Arrancar cupón ahora ✨';
+    tapBtn.addEventListener('click', () => triggerTear3D(c, ticket));
+
+    actionBox.append(slider, tapBtn);
+  }
+}
+
+function triggerTear3D(c, ticketEl) {
+  if (isTearing) return;
+  isTearing = true;
+  el('actionBox').textContent = '';
+
+  // Smoothly face forward slightly so she sees the full 3D rip cleanly
+  cam.tyaw = Math.round(cam.tyaw / 360) * 360 - 6;
+  cam.tpitch = 8;
+  wake3D();
+
+  ticketEl.classList.add('tearing');
+  setTimeout(() => burstSparkles(), 240);
+
+  setTimeout(() => {
+    redeemed[c.id] = Date.now();
+    saveState();
+    isTearing = false;
+    renderBooklet(0);
+    renderFinder();
+  }, 1150);
+}
+
+function renderFinder() {
+  const chips = el('chips');
+  chips.textContent = '';
+  const q = searchQuery.trim().toLowerCase();
+
+  const matches = COUPONS.map((c, i) => ({ c, i })).filter(({ c }) => {
+    const used = !!redeemed[c.id];
+    if (filterMode === 'avail' && used) return false;
+    if (filterMode === 'used' && !used) return false;
+    if (q && !c.title.toLowerCase().includes(q) && !c.desc.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  if (!matches.length) {
+    const msg = document.createElement('div');
+    msg.className = 'no-res';
+    msg.textContent = 'No encontré ningún cupón con esa palabra.';
+    chips.appendChild(msg);
+    return;
+  }
+
+  matches.forEach(({ c, i }) => {
+    const used = !!redeemed[c.id];
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `chip${pageIdx === i ? ' active' : ''}${used ? ' torn' : ''}`;
+    chip.textContent = `#${String(i + 1).padStart(2, '0')} · ${c.title}`;
+    chip.addEventListener('click', () => goPage(i, i > pageIdx ? 1 : -1));
+    chips.appendChild(chip);
+  });
+}
+
+el('prevBtn').addEventListener('click', () => goPage(pageIdx - 1, -1));
+el('nextBtn').addEventListener('click', () => goPage(pageIdx + 1, 1));
+el('searchInput').addEventListener('input', e => { searchQuery = e.target.value; renderFinder(); });
+document.querySelectorAll('.f-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.f-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    filterMode = btn.dataset.f;
+    renderFinder();
+  });
+});
+
+addEventListener('keydown', e => {
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') goPage(pageIdx + 1, 1);
+  if (e.key === 'ArrowLeft') goPage(pageIdx - 1, -1);
+});
+
+// On-demand 360° 3D Orbit Camera (0% CPU when settled for 2GB RAM phones)
+const cam = {
+  yaw: -10, pitch: 8,
+  tyaw: -10, tpitch: 8,
+  dragging: false, lastX: 0, lastY: 0, moved: 0,
+  raf: 0,
+};
+
+function apply3D() {
+  booklet.style.transform = `rotateX(${cam.pitch.toFixed(2)}deg) rotateY(${cam.yaw.toFixed(2)}deg)`;
+}
+
+let t0 = performance.now();
+function wake3D() {
+  if (cam.raf) return;
+  t0 = performance.now();
+  cam.raf = requestAnimationFrame(step3D);
+}
+
+function step3D(now) {
+  const dt = Math.min(0.05, (now - t0) / 1000);
+  t0 = now;
+  const k = Math.min(1, dt * 11);
+  cam.yaw += (cam.tyaw - cam.yaw) * k;
+  cam.pitch += (cam.tpitch - cam.pitch) * k;
+  apply3D();
+  if (cam.dragging || Math.abs(cam.tyaw - cam.yaw) > 0.04 || Math.abs(cam.tpitch - cam.pitch) > 0.04) {
+    cam.raf = requestAnimationFrame(step3D);
+  } else {
+    cam.yaw = cam.tyaw;
+    cam.pitch = cam.tpitch;
+    apply3D();
+    cam.raf = 0;
+  }
+}
+
+scene.addEventListener('pointerdown', e => {
+  if (e.target.closest('button, a')) return;
+  cam.dragging = true;
+  cam.lastX = e.clientX;
+  cam.lastY = e.clientY;
+  cam.moved = 0;
+  scene.setPointerCapture(e.pointerId);
+  wake3D();
+});
+
+scene.addEventListener('pointermove', e => {
+  if (!cam.dragging) return;
+  const dx = e.clientX - cam.lastX;
+  const dy = e.clientY - cam.lastY;
+  cam.lastX = e.clientX;
+  cam.lastY = e.clientY;
+  cam.moved += Math.hypot(dx, dy);
+  cam.tyaw += dx * 0.48;
+  cam.tpitch = Math.max(-55, Math.min(55, cam.tpitch - dy * 0.36));
+  wake3D();
+});
+
+const stopCam = () => {
+  if (cam.dragging && cam.moved < 6 && pageIdx === -1) goPage(0, 1);
+  cam.dragging = false;
+  wake3D();
+};
+scene.addEventListener('pointerup', stopCam);
+scene.addEventListener('pointercancel', stopCam);
+
+el('resetCam').addEventListener('click', () => {
+  cam.tyaw = -10;
+  cam.tpitch = 8;
+  wake3D();
+});
+
+apply3D();
+
+// Lightweight Canvas 2D celeste sparkle burst
+const fx = el('fx');
+const ctx = fx.getContext('2d');
+let particles = [], rafFx = 0;
+
+function burstSparkles() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const w = innerWidth, h = innerHeight;
+  fx.width = w * dpr; fx.height = h * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const rect = scene.getBoundingClientRect();
+  const cx = rect.left + rect.width * 0.45;
+  const cy = rect.top + rect.height * 0.5;
+  const colors = ['#e0f2fe', '#bae6fd', '#7dd3fc', '#38bdf8', '#a5f3fc'];
+  const count = w <= 560 ? 34 : 54;
+  for (let i = 0; i < count; i++) {
+    const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+    const sp = 2.0 + Math.random() * 5.2;
+    particles.push({
+      x: cx + (Math.random() - 0.5) * 14,
+      y: cy + (Math.random() - 0.5) * 70,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp - 1.5,
+      r: 1.8 + Math.random() * 2.8,
+      life: 1,
+      decay: 0.017 + Math.random() * 0.014,
+      col: colors[i % colors.length],
+    });
+  }
+  if (!rafFx) tickFx();
+}
+
+function tickFx() {
+  ctx.clearRect(0, 0, fx.width, fx.height);
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.14;
+    p.vx *= 0.985;
+    p.life -= p.decay;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.col;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  if (particles.length) rafFx = requestAnimationFrame(tickFx);
+  else { rafFx = 0; fx.width = 0; fx.height = 0; }
+}
+
+renderBooklet(0);
+renderFinder();
+</script>
+</body>
+</html>
